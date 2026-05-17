@@ -48,6 +48,14 @@ textarea { background: #1e293b; border: 1px solid #334155; border-radius: 8px; p
   .no-print { display: none !important; }
   .print-section { display: block !important; }
 }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal-box { background: #0f172a; border: 1px solid #1e3a5f; border-radius: 14px; padding: 20px; width: 100%; max-width: 320px; }
+.modal-title { font-size: 15px; font-weight: bold; color: #7dd3fc; margin-bottom: 6px; }
+.modal-sub { font-size: 12px; color: #64748b; margin-bottom: 16px; }
+.modal-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; margin-bottom: 8px; cursor: pointer; }
+.modal-btn-remove { background: #1e3a5f; color: #7dd3fc; border: 1px solid #3b82f6; }
+.modal-btn-clear { background: #2d0707; color: #f87171; border: 1px solid #f87171; }
+.modal-btn-cancel { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
 </style>
 </head>
 <body>
@@ -251,6 +259,7 @@ let owned={},activeTab='album',searchTeam='',inputText='',lastAdded=null,notifTi
 
 function loadData(){try{owned=JSON.parse(localStorage.getItem('panini2026v3')||'{}');}catch{owned={};}}
 function saveData(){try{localStorage.setItem('panini2026v3',JSON.stringify(owned));}catch{}}
+window.saveData=saveData;
 
 function getStats(){
   const totalOwned=Object.keys(owned).filter(k=>owned[k]>0).length;
@@ -323,7 +332,12 @@ function renderAlbum(){
             const cnt=owned[s.code]||0;
             const cls=cnt===0?'sticker-empty':cnt===1?'sticker-owned':'sticker-dup';
             const num=s.code.replace(/^[A-Z]+/,'');
-            return`<div class="sticker-box ${cls}" onclick="toggleSticker('${s.code}')" title="${s.code} - ${s.name.replace(/'/g,'&#39;')}">
+            return`<div class="sticker-box ${cls}"
+              ontouchstart="stickerTouchStart('${s.code}',this)"
+              ontouchend="stickerTouchEnd('${s.code}',event)"
+              ontouchmove="stickerTouchMove()"
+              onclick="owned['${s.code}']=(owned['${s.code}']||0)+1;saveData();render();"
+              title="${s.code} - ${s.name.replace(/'/g,'&#39;')}">
               ${num}
               ${cnt>1?`<span class="dup-badge">${cnt}</span>`:''}
               ${s.foil&&cnt>0?'<span class="foil-bar"></span>':''}
@@ -427,9 +441,62 @@ function renderPrintView(stats){
   </div>`;
 }
 
+// ---- parseCodes: aceita "BRA14" e "BRA 14" e "BRA  14" ----
+function parseCodes(text){
+  return[...new Set((text.toUpperCase().match(/[A-Z]{2,4}\s*\d{1,2}/g)||[]).map(s=>s.replace(/\s+/g,'')))];
+}
+function normalizeCode(raw){const m=raw.match(/^([A-Z]+)(\d+)$/);if(!m)return raw;return m[1]+m[2].padStart(2,'0');}
+
+// ---- Modal de remoção (pressão longa) ----
+let modalCode=null;
+let pressTimer=null;
+
+function openModal(code){
+  modalCode=code;
+  const s=STICKER_MAP[code];
+  const cnt=owned[code]||0;
+  document.getElementById('modal-title').textContent=code+' - '+s.name;
+  document.getElementById('modal-sub').textContent='Voce tem '+cnt+(cnt===1?' copia':' copias')+' desta figurinha.';
+  document.getElementById('modal-btn-remove').style.display=cnt>1?'block':'none';
+  document.getElementById('sticker-modal').style.display='flex';
+}
+function closeModal(){document.getElementById('sticker-modal').style.display='none';modalCode=null;}
+window.modalRemoveOne=function(){
+  if(!modalCode)return;
+  if(owned[modalCode]>1)owned[modalCode]--;
+  else delete owned[modalCode];
+  saveData();closeModal();render();
+};
+window.modalClear=function(){
+  if(!modalCode)return;
+  delete owned[modalCode];
+  saveData();closeModal();render();
+};
+window.closeModal=closeModal;
+
 window.setTab=function(tab){activeTab=tab;render();window.scrollTo(0,0);};
 window.setSearch=function(val){searchTeam=val;document.getElementById('content').innerHTML=renderContent(getStats());};
-window.toggleSticker=function(code){owned[code]=(owned[code]||0)+1;saveData();render();};
+
+// Toque curto = adicionar; pressão longa = abrir modal de remoção
+window.stickerTouchStart=function(code,el){
+  pressTimer=setTimeout(function(){
+    pressTimer=null;
+    if(owned[code]&&owned[code]>0)openModal(code);
+  },500);
+};
+window.stickerTouchEnd=function(code,event){
+  if(pressTimer){
+    clearTimeout(pressTimer);pressTimer=null;
+    // foi toque curto: adicionar
+    owned[code]=(owned[code]||0)+1;
+    saveData();render();
+  }
+  event.preventDefault();
+};
+window.stickerTouchMove=function(){
+  if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}
+};
+
 window.addStickers=function(){
   const inp=document.getElementById('sticker-input');
   inputText=inp?inp.value:inputText;
@@ -447,5 +514,16 @@ window.addStickers=function(){
 
 loadData();render();
 </script>
+
+<!-- Modal de remoção -->
+<div id="sticker-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <button class="modal-btn modal-btn-remove" id="modal-btn-remove" onclick="modalRemoveOne()">Remover 1 cópia</button>
+    <button class="modal-btn modal-btn-clear" onclick="modalClear()">Zerar (remover todas)</button>
+    <button class="modal-btn modal-btn-cancel" onclick="closeModal()">Cancelar</button>
+  </div>
+</div>
 </body>
 </html>
