@@ -44,9 +44,14 @@ textarea { background: #1e293b; border: 1px solid #334155; border-radius: 8px; p
 .group-label { font-size: 11px; color: #7dd3fc; font-weight: bold; letter-spacing: 1px; padding: 8px 0 4px; border-bottom: 1px solid #1e3a5f; margin-bottom: 8px; }
 .print-section { display: none; }
 @media print {
-  body { background: white !important; }
+  body { background: white !important; color: black !important; }
   .no-print { display: none !important; }
   .print-section { display: block !important; }
+  .print-section * { color: black !important; background: white !important; border-color: #ccc !important; }
+  .print-section h2 { color: black !important; }
+  .print-section [style*="color:#2563eb"] { color: black !important; font-weight: bold; }
+  .print-section [style*="color:#666"] { color: #333 !important; }
+  .print-section span { background: #eee !important; border: 1px solid #999 !important; color: black !important; }
 }
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .modal-box { background: #0f172a; border: 1px solid #1e3a5f; border-radius: 14px; padding: 20px; width: 100%; max-width: 320px; }
@@ -391,21 +396,25 @@ function renderPrintTab(stats){
 }
 
 function renderPrintView(stats){
-  return`<div style="font-family:Arial,sans-serif;padding:20px">
-    <h2 style="text-align:center">Album Panini FIFA World Cup 2026</h2>
-    <p style="text-align:center;font-size:12px;color:#666">Figurinhas faltantes - ${new Date().toLocaleDateString('pt-BR')} - ${stats.totalMissing} de ${TOTAL}</p>
+  return`<div style="font-family:Arial,sans-serif;padding:12px 16px;color:#000;background:white;font-size:10px">
+    <div style="text-align:center;margin-bottom:8px">
+      <div style="font-size:14px;font-weight:bold;color:#000">Album Panini - FIFA World Cup 2026</div>
+      <div style="font-size:9px;color:#333">Figurinhas faltantes - ${new Date().toLocaleDateString('pt-BR')} - ${stats.totalMissing} faltam de ${TOTAL}</div>
+    </div>
+    <div style="column-count:3;column-gap:10px">
     ${ALBUM_DATA.map(sec=>{
       const rows=sec.teams.map(team=>{
         const missing=team.stickers.filter(s=>!owned[s.code]);
         if(!missing.length)return '';
-        return`<div style="margin-bottom:10px;page-break-inside:avoid">
-          <div style="background:#f0f0f0;padding:4px 8px;font-weight:bold;font-size:13px;border-left:4px solid #2563eb">${team.flag} ${team.name} - faltam ${missing.length}</div>
-          <div style="padding:5px 8px">${missing.map(s=>`<span style="background:#fee2e2;border:1px solid #fca5a5;border-radius:3px;padding:2px 6px;font-size:12px;font-family:monospace;display:inline-block;margin:2px">${s.code}</span>`).join('')}</div>
+        return`<div style="margin-bottom:5px;break-inside:avoid">
+          <div style="background:#ddd;padding:2px 5px;font-weight:bold;font-size:9px;color:#000;border-left:3px solid #000">${team.flag} ${team.name} (${missing.length})</div>
+          <div style="padding:2px 4px;line-height:1.6">${missing.map(s=>`<span style="background:#eee;border:1px solid #999;border-radius:2px;padding:0px 4px;font-size:8px;font-family:monospace;color:#000;display:inline-block;margin:1px">${s.code}</span>`).join('')}</div>
         </div>`;
       }).join('');
       if(!rows)return '';
-      return`<div style="font-weight:bold;color:#2563eb;margin:12px 0 4px">${sec.label}</div>${rows}`;
+      return`<div style="font-weight:bold;color:#000;margin:6px 0 2px;font-size:8px;text-transform:uppercase;border-bottom:1px solid #aaa;break-after:avoid">${sec.label}</div>${rows}`;
     }).join('')}
+    </div>
   </div>`;
 }
 
