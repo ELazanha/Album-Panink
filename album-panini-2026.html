@@ -313,40 +313,8 @@ function renderContent(stats){
 }
 
 function renderAlbum(){
-  const q=searchTeam.toLowerCase();
-  return`<input type="search" placeholder="Buscar selecao..." value="${searchTeam.replace(/"/g,'&quot;')}" oninput="setSearch(this.value)" style="margin-bottom:14px">`+
-  ALBUM_DATA.map(sec=>{
-    const ft=sec.teams.filter(t=>t.name.toLowerCase().includes(q)||sec.label.toLowerCase().includes(q));
-    if(!ft.length)return '';
-    return`<div class="group-label">${sec.label}</div>`+ft.map(team=>{
-      const to=team.stickers.filter(s=>owned[s.code]>0).length;
-      const pct=Math.round((to/team.stickers.length)*100);
-      return`<div class="team-card">
-        <div class="team-header" style="${pct===100?'background:#052e16':''}">
-          <span style="font-size:20px">${team.flag}</span>
-          <div style="flex:1"><div style="font-weight:bold;font-size:13px">${team.name}</div><div style="font-size:11px;color:#64748b">${to}/${team.stickers.length}</div></div>
-          <div style="font-size:15px;font-weight:bold;color:${pct===100?'#4ade80':pct>50?'#fbbf24':'#f87171'}">${pct}%</div>
-        </div>
-        <div class="team-stickers">
-          ${team.stickers.map(s=>{
-            const cnt=owned[s.code]||0;
-            const cls=cnt===0?'sticker-empty':cnt===1?'sticker-owned':'sticker-dup';
-            const num=s.code.replace(/^[A-Z]+/,'');
-            return`<div class="sticker-box ${cls}"
-              ontouchstart="stickerTouchStart('${s.code}',this)"
-              ontouchend="stickerTouchEnd('${s.code}',event)"
-              ontouchmove="stickerTouchMove()"
-              onclick="owned['${s.code}']=(owned['${s.code}']||0)+1;saveData();render();"
-              title="${s.code} - ${s.name.replace(/'/g,'&#39;')}">
-              ${num}
-              ${cnt>1?`<span class="dup-badge">${cnt}</span>`:''}
-              ${s.foil&&cnt>0?'<span class="foil-bar"></span>':''}
-            </div>`;
-          }).join('')}
-        </div>
-      </div>`;
-    }).join('');
-  }).join('');
+  return`<input type="search" placeholder="Buscar selecao..." value="${searchTeam.replace(/"/g,'&quot;')}" oninput="setSearch(this.value)" style="margin-bottom:14px">
+  <div id="team-list">${renderTeamList()}</div>`;
 }
 
 function renderAdd(){
@@ -475,7 +443,67 @@ window.modalClear=function(){
 window.closeModal=closeModal;
 
 window.setTab=function(tab){activeTab=tab;render();window.scrollTo(0,0);};
-window.setSearch=function(val){searchTeam=val;document.getElementById('content').innerHTML=renderContent(getStats());};
+function updateHeader(){
+  const stats=getStats();
+  // Atualiza barra de progresso e contadores sem recriar o DOM inteiro
+  const fill=document.querySelector('.progress-fill');
+  if(fill)fill.style.width=stats.pct+'%';
+  const statBoxes=document.querySelectorAll('.stat-box div:first-child');
+  if(statBoxes.length===4){
+    statBoxes[0].textContent=TOTAL;
+    statBoxes[1].textContent=stats.totalOwned;
+    statBoxes[2].textContent=stats.totalMissing;
+    statBoxes[3].textContent=stats.totalDups;
+  }
+  // Atualiza contadores das abas
+  const tabs=document.querySelectorAll('.tab-btn');
+  if(tabs.length===5){
+    tabs[2].textContent='Faltam ('+stats.totalMissing+')';
+    tabs[3].textContent='Repetidas ('+stats.totalDups+')';
+  }
+  // Atualiza percentual no header
+  const pctEl=document.querySelector('.stat-box');
+  const headerPct=document.querySelector('[style*="font-size:22px"]');
+  if(headerPct)headerPct.textContent=stats.pct+'%';
+  const headerCount=headerPct&&headerPct.nextElementSibling;
+  if(headerCount)headerCount.textContent=stats.totalOwned+'/'+TOTAL;
+}
+window.setSearch=function(val){searchTeam=val;document.getElementById('team-list').innerHTML=renderTeamList();};
+function renderTeamList(){
+  const q=searchTeam.toLowerCase();
+  return ALBUM_DATA.map(sec=>{
+    const ft=sec.teams.filter(t=>t.name.toLowerCase().includes(q)||sec.label.toLowerCase().includes(q));
+    if(!ft.length)return '';
+    return`<div class="group-label">${sec.label}</div>`+ft.map(team=>{
+      const to=team.stickers.filter(s=>owned[s.code]>0).length;
+      const pct=Math.round((to/team.stickers.length)*100);
+      return`<div class="team-card">
+        <div class="team-header" style="${pct===100?'background:#052e16':''}">
+          <span style="font-size:20px">${team.flag}</span>
+          <div style="flex:1"><div style="font-weight:bold;font-size:13px">${team.name}</div><div style="font-size:11px;color:#64748b">${to}/${team.stickers.length}</div></div>
+          <div style="font-size:15px;font-weight:bold;color:${pct===100?'#4ade80':pct>50?'#fbbf24':'#f87171'}">${pct}%</div>
+        </div>
+        <div class="team-stickers">
+          ${team.stickers.map(s=>{
+            const cnt=owned[s.code]||0;
+            const cls=cnt===0?'sticker-empty':cnt===1?'sticker-owned':'sticker-dup';
+            const num=s.code.replace(/^[A-Z]+/,'');
+            return`<div class="sticker-box ${cls}"
+              ontouchstart="stickerTouchStart('${s.code}',this)"
+              ontouchend="stickerTouchEnd('${s.code}',event)"
+              ontouchmove="stickerTouchMove()"
+              onclick="owned['${s.code}']=(owned['${s.code}']||0)+1;saveData();if(activeTab==='album'&&document.getElementById('team-list')){document.getElementById('team-list').innerHTML=renderTeamList();updateHeader();}else{render();}"
+              title="${s.code} - ${s.name.replace(/'/g,'&#39;')}">
+              ${num}
+              ${cnt>1?`<span class="dup-badge">${cnt}</span>`:''}
+              ${s.foil&&cnt>0?'<span class="foil-bar"></span>':''}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('');
+  }).join('');
+}
 
 // Toque curto = adicionar; pressão longa = abrir modal de remoção
 window.stickerTouchStart=function(code,el){
@@ -485,11 +513,19 @@ window.stickerTouchStart=function(code,el){
   },500);
 };
 window.stickerTouchEnd=function(code,event){
+  // Se o modal já abriu (pressão longa), não faz nada — deixa o usuário tocar nos botões do modal
+  if(document.getElementById('sticker-modal').style.display==='flex'){
+    event.preventDefault();
+    return;
+  }
   if(pressTimer){
     clearTimeout(pressTimer);pressTimer=null;
-    // foi toque curto: adicionar
     owned[code]=(owned[code]||0)+1;
-    saveData();render();
+    saveData();
+    if(activeTab==='album'&&document.getElementById('team-list')){
+      document.getElementById('team-list').innerHTML=renderTeamList();
+      updateHeader();
+    } else { render(); }
   }
   event.preventDefault();
 };
